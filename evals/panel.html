@@ -1,0 +1,46 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EdgeGuard · 巡检监控</title>
+<style>
+*{box-sizing:border-box}body{background:#0b161f;color:#eef5f6;font:16px/1.7 system-ui;margin:8vh auto;padding:0 6%;max-width:1100px}
+header,section,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #334854;padding-bottom:18px;letter-spacing:2px}
+small,p{color:#9eb8c7}article{background:#142734;border:1px solid #304553;border-radius:18px;padding:4%;margin:24px 0}
+strong{color:#63e5bd;font: bold 22px monospace}nav{margin:30px 0;flex-wrap:nowrap}nav i{height:2px;background:#425866;flex:1}
+b{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;border:2px solid #587280}
+.ok,button{background:#62e5bc;color:#0c2528;border-color:transparent}.bad{color:#ffbd77;border-color:currentColor}
+button{padding:13px 25px;font:bold 16px system-ui;border:0;border-radius:9px;cursor:pointer}button:disabled{opacity:.45}
+pre{white-space:pre-wrap;line-height:2;color:#bdd2db}h1{font-size:clamp(24px,4vw,38px);margin:0}
+</style>
+<header>EDGEGUARD <small>MOCK / 本机模拟</small></header>
+<article><section><h1>三航点巡检</h1><strong id="status"></strong></section>
+<nav><b>A</b><i></i><b>B</b><i></i><b>C</b></nav>
+<section><span id="progress"></span><button disabled>连接中</button></section>
+<div class="bad" id="error" role="alert"></div></article>
+<small>驱动调用轨迹 · 含重试</small><p id="moves"></p>
+<small>操作记录</small><pre></pre>
+<script>
+const q=x=>document.querySelector(x),btn=q('button')
+const actions={READY:['申请巡检','request'],WAITING:['人工确认并启动','confirm'],PAUSED:['断点续跑','resume'],COMPLETED:['重新演示','reset']}
+let busy=false
+async function refresh(action){
+ if(busy)return
+ busy=true
+ try{
+ const res=await fetch('/'+(action||'state'),{method:action?'POST':'GET'})
+ if(!res.ok)throw Error()
+ const d=await res.json(),a=actions[d.status]
+ q('#status').textContent=d.status
+ q('#progress').textContent='SQLite 已完成 '+d.done+' / 3'
+ q('#error').textContent=d.error||''
+ q('#moves').textContent=d.moves.join(' → ')||'尚无移动'
+ q('pre').textContent=d.events.join('\n')
+ document.querySelectorAll('b').forEach((b,i)=>b.className=i<d.done?'ok':d.error&&i===d.done?'bad':'')
+ btn.textContent=a?a[0]:'执行中'
+ btn.disabled=!a
+ btn.onclick=()=>refresh(a[1])
+ }catch{btn.disabled=true;q('#error').textContent='连接中断，请检查演示服务'}
+ finally{busy=false}
+}
+refresh();setInterval(()=>refresh(),400)
+</script></html>
